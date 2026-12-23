@@ -15,7 +15,7 @@ The Black Box AI Assistant runs as a **System Tray Application**. This allows it
 2. Run the command from the root directory: `python run.py`
 3. Look for the **Green Icon** in your system tray.
 
-### Tray Icon Status Indicators
+### Tray Icon Statpus Indicators
 *   🟢 **Green**: Idle & Listening for the wake word.
 *   🔵 **Blue**: Thinking (Reasoning with Gemini).
 *   🟡 **Yellow**: Speaking (TTS Output).
@@ -28,14 +28,38 @@ For Terminal - python src/main.py
 
 ## Interaction & Triggering
 
-The system implements a **Strict Wake-Word Trigger**. It will only process your commands if you say the word:
+The system supports **dual-modality triggering**: you can use hands-free **Voice Commands** or instantaneous **Keyboard Hotkeys**.
+
+### Option 1: Voice Commands (Strict Wake-Word)
+The system will process your voice commands whenever you speak the trigger word:
 
 > "**BlackBox**"
 
-### Examples:
+**Voice Examples:**
 *   "**BlackBox**, what is on my screen"
 *   "**BlackBox**, look at this code and explain it"
 *   "**BlackBox**, read the first paragraph"
+
+### Option 2: Keyboard Activation & Global Hotkeys (0-Latency)
+Keyboard activation bypasses speech recognition and silence timeouts, instantly freezing screen context and triggering reasoning:
+
+| Shortcut | Function | Description / Injected Command |
+| :--- | :--- | :--- |
+| **`Ctrl + Alt + B`** | **Quick Command Bar** | Pops up a floating Spotlight-style bar to type custom questions or select intent chips (`/diagnose`, `/solve`, etc.). |
+| **`Ctrl + Alt + D`** | **Instant DIAGNOSE** | Scans visible terminal errors, compiler traces, and exceptions. |
+| **`Ctrl + Alt + S`** | **Instant SOLVE** | Synthesizes an executable code fix and resolution steps. |
+| **`Ctrl + Alt + E`** | **Instant EXPLAIN** | Explains the active code, configuration, or UI component. |
+| **`Ctrl + Alt + U`** | **Instant UNDERSTAND**| Maps and describes visible UI widgets, layout, and hierarchy. |
+| **`Ctrl + Alt + M`** | **Instant SUMMARIZE** | Summarizes visible documentation, articles, or logs. |
+| **`Ctrl + Alt + X`** | **Global Cancel** | Immediately stops TTS speech and resets the system to idle. |
+
+### In-Overlay Keyboard Navigation
+When the BlackBox overlay panel is visible:
+*   **`Esc`**: Dismiss the overlay and halt speech playback.
+*   **`Ctrl + C`**: Automatically copy the solution/ACTION code block to your clipboard.
+*   **`Ctrl + R`**: Read summary aloud via TTS.
+*   **`Ctrl + S`**: Open Save Report dialog to export as `.md`.
+*   **`Ctrl + 1` .. `Ctrl + 4`**: Instant switch between Compact, Auto, Standard, and Expanded sizing.
 
 ---
 

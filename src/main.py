@@ -33,7 +33,9 @@ from src.core.actions.voice_output import VoiceOutput
 from src.core.hal.tray import TrayManager
 from src.core.hal.overlay import OverlayWindow
 
-from src.core.hal.audio_worker import AudioWorker
+from src.core.hal.audio_worker import AudioWorker, has_wake_word, strip_wake_word
+from src.core.hal.keyboard_worker import KeyboardWorker
+from src.core.config_manager import load_hotkeys
 from src.core.reasoning.intent_classifier import IntentClassifier, Intent
 
 # ---------------------------------------------------------------------------
@@ -71,6 +73,9 @@ class BlackBoxAgent:
     def __init__(self):
         self.running = True
         self.context_frame = None  # Pre-initialize to prevent AttributeError before first wake-word
+        self._is_processing = False
+        self._proc_lock = threading.Lock()
+        self._cancel_event = threading.Event()
         
         # 1. Initialize Non-blocking Components
         print(f">> Initializing {APP_NAME}...")
@@ -102,10 +107,19 @@ class BlackBoxAgent:
             on_hide_callback=self.overlay.hide
         )
 
-        # Register overlay action-button callbacks
+        # Register overlay action-button callbacks (including cancel)
         self.overlay.set_callbacks(
             on_read=self._handle_read_aloud,
-            on_save_report=self._handle_save_report
+            on_save_report=self._handle_save_report,
+            on_cancel=self._handle_cancel
+        )
+
+        # Initialize Keyboard Worker for zero-latency hotkeys
+        self.keyboard_worker = KeyboardWorker(
+            on_hotkey=self._on_keyboard_trigger,
+            on_master_hotkey=self._on_master_hotkey,
+            on_cancel=self._handle_cancel,
+            hotkey_config=load_hotkeys()
         )
 
     def _init_brain_and_audio(self, key):
@@ -121,6 +135,10 @@ class BlackBoxAgent:
     def start(self):
         # Start system tray in background thread
         self.tray.run()
+
+        # Start global keyboard listener
+        if hasattr(self, 'keyboard_worker') and self.keyboard_worker:
+            self.keyboard_worker.start()
         
         from src.core.config_manager import load_api_key, save_api_key
         key = load_api_key()
@@ -151,6 +169,8 @@ class BlackBoxAgent:
     def stop(self):
         print(f">> Stopping {APP_NAME}...")
         self.running = False
+        if hasattr(self, 'keyboard_worker') and self.keyboard_worker:
+            self.keyboard_worker.stop()
         if hasattr(self, 'audio_worker') and self.audio_worker:
             self.audio_worker.stop()
         if hasattr(self, 'ear') and self.ear:
@@ -237,57 +257,148 @@ class BlackBoxAgent:
         os.execl(python, python, *sys.argv)
 
     def _on_wake_word(self, raw_text: str, intent: str = Intent.UNKNOWN):
-        """Callback triggered by AudioWorker when a trigger condition is met."""
+        """Callback triggered by AudioWorker when wake-word or CANCEL is detected."""
         if intent == Intent.CANCEL:
             self._handle_cancel()
             return
 
-        # 1. Immediate Visual Feedback (Red status on Tray and Overlay)
+        with self._proc_lock:
+            if self._is_processing:
+                print(">> Already processing a command. Ignoring duplicate voice trigger.")
+                return
+
+        # 1. Context Injection FIRST: Snap screen BEFORE showing overlay!
+        print(">> Context Trigger (voice): Snapping screen...")
+        self.context_frame = self.vision.capture(force=True)
+
+        # 2. Immediate Visual Feedback (Red status on Tray and Overlay)
         self.tray.update_state('listening')
         self.overlay.clear()
         self.overlay.show()
         self.overlay.update_status('listening')
         self.overlay.append("🎙️ **Listening for command...**\n")
         
-        # 2. Context Injection: Snap the screen IMMEDIATELY
-        # This captures what the user is looking at BEFORE they finish the sentence
-        print(">> Context Trigger: Snapping screen...")
+        # 3. Process the full command asynchronously so AudioWorker thread is not blocked
+        threading.Thread(
+            target=self._process_command,
+            args=(raw_text, intent, "voice"),
+            daemon=True
+        ).start()
+
+    def _on_keyboard_trigger(self, intent: str):
+        """Direct 1-touch hotkey trigger (Ctrl+Alt+D/S/E/U/M). Bypasses STT latency."""
+        if intent == Intent.CANCEL:
+            self._handle_cancel()
+            return
+
+        with self._proc_lock:
+            if self._is_processing:
+                print(f">> Already processing a command. Ignoring hotkey {intent} (press Ctrl+Alt+X to cancel).")
+                return
+
+        print(f">> Keyboard Trigger received: Intent={intent}")
+        # 1. Context Injection FIRST: Snap screen BEFORE showing overlay so BlackBox never captures itself!
         self.context_frame = self.vision.capture(force=True)
-        
-        # 3. Process the full command
-        self._process_command(raw_text, intent)
+
+        # 2. Immediate visual feedback
+        self.tray.update_state('thinking')
+        self.overlay.clear()
+        self.overlay.show()
+        self.overlay.update_status('analyzing_screen')
+        self.overlay.append(f"⚡ **[Hotkey: {intent}] Analyzing screen...**\n")
+
+        # 3. Dispatch to reasoning on a background thread so listener thread never blocks
+        prompt = _INTENT_PROMPTS.get(intent, f"Analyze screen for {intent}.")
+        threading.Thread(
+            target=self._process_command,
+            args=(prompt, intent, "keyboard"),
+            daemon=True
+        ).start()
+
+    def _on_master_hotkey(self):
+        """Master shortcut (Ctrl+Alt+B): Snaps screen FIRST, then opens Quick Command Bar."""
+        print(">> Master Hotkey Triggered: Freezing screen context and opening Command Bar...")
+        self.context_frame = self.vision.capture(force=True)
+        self.overlay.show_command_bar(self._on_command_bar_submit)
+
+    def _on_command_bar_submit(self, raw_text: str, intent: Optional[str] = None):
+        """Callback when user submits query from Quick Command Bar."""
+        print(f">> Quick Command Bar submit: '{raw_text}' (Intent: {intent})")
+        with self._proc_lock:
+            if self._is_processing:
+                print(">> Already processing a command. Ignoring Command Bar submit.")
+                return
+
+        if not intent or intent == Intent.UNKNOWN:
+            intent = _classifier.classify(raw_text)
+
+        self.tray.update_state('thinking')
+        self.overlay.clear()
+        self.overlay.show()
+        self.overlay.update_status('analyzing_screen')
+        self.overlay.append(f"⚡ **Command:** {raw_text}\n\n")
+
+        threading.Thread(
+            target=self._process_command,
+            args=(raw_text, intent, "command_bar"),
+            daemon=True
+        ).start()
 
     def _handle_cancel(self):
-        """Cancels any ongoing speech and resets the application state."""
+        """Cancels any ongoing streaming/speech and resets the application state."""
         print(">> Cancel command received. Stopping current actions...")
+        was_active = self._is_processing or self.speaker.is_speaking()
+        self._cancel_event.set()
         self.speaker.stop_speaking()
         self.overlay.clear()
+        self.overlay.hide_command_bar()
         self.overlay.update_status('cancelled')
         self.tray.update_state('idle')
-        self.audio_worker.resume_listening()
-        self.speaker.speak("Action cancelled.")
+        if hasattr(self, 'audio_worker') and self.audio_worker:
+            self.audio_worker.resume_listening()
+        if was_active:
+            self.speaker.speak("Action cancelled.")
 
-    def _process_command(self, raw_text: str, intent: str = Intent.UNKNOWN):
+    def _process_command(self, raw_text: str, intent: str = Intent.UNKNOWN, source: str = "voice"):
         """Handle the vision + reasoning pipeline."""
+        with self._proc_lock:
+            if self._is_processing:
+                print(">> Already processing another command. Skipping redundant concurrent trigger.")
+                return
+            self._is_processing = True
+            self._cancel_event.clear()
+
         try:
-            # Clean up command (remove common wake-word variants)
-            clean_command = raw_text.lower().replace("black box", "").replace("blackbox", "").strip()
-            if not clean_command:
+            # Check if the raw utterance explicitly contained the wake word
+            had_wake = has_wake_word(raw_text, WAKE_WORD)
+
+            # Clean up command (remove wake-word & leading greeting/punctuation)
+            clean_command = strip_wake_word(raw_text, WAKE_WORD)
+
+            # For voice queries with only the wake-word, wait up to 3.0s for follow-up speech
+            if not clean_command and source == "voice":
                 print(">> Waiting for follow-up command...")
                 wait_time = 3.0
                 start_time = time.time()
                 
                 while time.time() - start_time < wait_time:
-                    text = self.ear.get_command()
-                    if text:
-                        clean_command = text.strip()
-                        intent = _classifier.classify(clean_command)
-                        break
-                    time.sleep(0.05)
+                    if self._cancel_event.is_set():
+                        return
+                    if hasattr(self, 'ear') and self.ear:
+                        text = self.ear.get_command(timeout=0.1)
+                        if text:
+                            clean_command = strip_wake_word(text, WAKE_WORD) or text.strip()
+                            intent = _classifier.classify(clean_command)
+                            break
+                    else:
+                        time.sleep(0.05)
                 
                 if not clean_command:
                     clean_command = "Analyze current screen."
                     intent = Intent.UNDERSTAND
+            elif not clean_command:
+                clean_command = "Analyze current screen."
+                intent = Intent.UNDERSTAND
             
             if intent == Intent.UNKNOWN and clean_command:
                 intent = _classifier.classify(clean_command)
@@ -296,76 +407,109 @@ class BlackBoxAgent:
                 self._handle_cancel()
                 return
 
+            # If the user explicitly spoke the wake word or typed in the Command Bar,
+            # accept ANY screen query instead of rejecting phrases outside regex rules.
+            if intent == Intent.UNKNOWN and (had_wake or source in ("command_bar", "keyboard")):
+                print(f">> Custom query accepted ({source}): '{clean_command}'")
+                intent = Intent.UNDERSTAND
+
+            icon = "⚡" if source != "voice" else "🔍"
+
             if intent == Intent.UNKNOWN:
                 print(f">> Unknown intent for command: {clean_command}. Skipping task pipeline.")
                 self.overlay.clear()
-                self.overlay.append(f"🔍 **Command:** {clean_command}\n\n")
+                self.overlay.append(f"{icon} **Command:** {clean_command}\n\n")
                 self.overlay.append("❌ **Command not recognized.**\n")
                 self.overlay.append("Please use a screen-related command (describe, diagnose, fix, explain, summarize).\n")
                 self.overlay.update_status('idle')
                 self.tray.update_state('idle')
-                self.audio_worker.resume_listening()
+                if hasattr(self, 'audio_worker') and self.audio_worker:
+                    self.audio_worker.resume_listening()
                 return
 
-            # Normalize command based on detected intent
-            clean_command = self._normalize_command_with_intent(clean_command, intent)
+            # Normalize command based on detected intent (avoid double-wrapping keyboard prompts)
+            if source == "keyboard":
+                clean_command = _INTENT_PROMPTS.get(intent, clean_command)
+            elif source == "command_bar" or (had_wake and intent == Intent.UNDERSTAND):
+                # Keep custom phrasing clear without overwriting specific questions
+                if len(clean_command.split()) <= 3 and any(t in clean_command.lower() for t in _GENERIC_TRIGGERS.get(intent, set())):
+                    clean_command = _INTENT_PROMPTS[intent]
+            else:
+                clean_command = self._normalize_command_with_intent(clean_command, intent)
             
-            print(f">> Triggered! Intent: {intent} | Command: {clean_command}")
+            print(f">> Triggered! Source: {source} | Intent: {intent} | Command: {clean_command}")
             
             # Pause listening to avoid feedback or duplicate triggers
-            self.audio_worker.pause_listening()
+            if hasattr(self, 'audio_worker') and self.audio_worker:
+                self.audio_worker.pause_listening()
             
             # Step 1: ANALYZING SCREEN
             self.overlay.clear()
-            self.overlay.append(f"🔍 **Command:** {clean_command}\n\n")
+            self.overlay.append(f"{icon} **Command:** {clean_command}\n\n")
             self.overlay.append("📸 **Analyzing the screen...**\n")
             self.overlay.update_status('analyzing_screen')
             self.tray.update_state('thinking')
             
-            # Use pre-captured context frame or capture a fresh one if needed
-            urgent = self._is_urgent(clean_command)
-            frame = self.context_frame if (self.context_frame and not urgent) else self.vision.capture(force=urgent)
+            # Reuse the freshly captured context frame so we NEVER double-capture over our own overlay!
+            frame = self.context_frame if self.context_frame is not None else self.vision.capture(force=True)
             
             if not frame:
                 print(">> Warning: No image frame captured. Proceeding with text-only.")
+
+            if self._cancel_event.is_set():
+                return
             
             # Step 2: UNDERSTANDING CONTEXT
             self.overlay.append("🧠 **Understanding the context...**\n")
             self.overlay.update_status('understanding_context')
             
             # Stream AI response to overlay only — NO auto-speech.
-            # The user can click the 'Read Summary' button to hear the result.
             print(f">> Thinking ({MODEL_NAME})...")
-            stream = self.brain.analyze_stream(image_bytes=frame, prompt=clean_command)
+            if not self.brain:
+                from src.core.config_manager import load_api_key
+                k = load_api_key()
+                if k:
+                    self._init_brain_and_audio(k)
+                else:
+                    raise ValueError("No Google GenAI API key configured.")
+
+            self.brain._cancel_event = self._cancel_event
+            stream = self.brain.analyze_stream(
+                image_bytes=frame,
+                prompt=clean_command,
+            )
             
             # Prepare overlay before streaming: clear the progress messages and keep Query
             self.overlay.clear()
-            self.overlay.append(f"🔍 **Command:** {clean_command}\n")
+            self.overlay.append(f"{icon} **Command:** {clean_command}\n")
             self.overlay.append("─" * 40 + "\n\n")
             
             # Display only — no auto TTS. User controls speech via the 'Read Summary' button.
-            # stream_to_overlay will handle updating to IDENTIFYING_PROBLEMS and GENERATING_SOLUTION
-            self.speaker.stream_to_overlay(stream, overlay=self.overlay)
+            self.speaker.stream_to_overlay(stream, overlay=self.overlay, cancel_event=self._cancel_event)
+
+            if self._cancel_event.is_set():
+                return
             
             # Step 5: COMPLETED state
             self.overlay.update_status('completed')
             self.tray.update_state('idle')
             
-            # Reset state after streaming completes
-            self.context_frame = None
-            self.audio_worker.resume_listening()
-            
         except Exception as e:
             print(f"Error processing command: {e}")
+            self.overlay.append(f"\n\n❌ **Error:** {e}\n")
+            self.overlay.append("Please verify your API key or network connection.\n")
             self.overlay.update_status('error')
             try:
-                self.speaker.speak("I encountered a system error. Please check the logs.")
+                self.speaker.speak("I encountered a system error.")
             except Exception as tts_err:
                 print(f">> TTS error during error handler: {tts_err}")
-            
-            self.context_frame = None
             self.tray.update_state('idle')
-            self.audio_worker.resume_listening()
+        finally:
+            self.context_frame = None
+            with self._proc_lock:
+                self._is_processing = False
+            if hasattr(self, 'audio_worker') and self.audio_worker:
+                self.audio_worker.resume_listening()
 
     def _normalize_command_with_intent(self, text: str, intent: str) -> str:
         """Standardizes user commands using the classified intent.

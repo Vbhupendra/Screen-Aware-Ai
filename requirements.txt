@@ -8,6 +8,6 @@ pyttsx3
 pillow
 pystray
 plyer
-Pillow
 python-dotenv
 SpeechRecognition
+pynput

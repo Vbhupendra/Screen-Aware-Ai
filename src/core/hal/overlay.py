@@ -194,6 +194,19 @@ class OverlayWindow:
         # Bind configure event for automatic label wrapping on resize
         self.root.bind("<Configure>", self._on_configure)
 
+        # In-Overlay Keyboard Shortcuts (bind both cases so CapsLock never breaks them)
+        self.root.bind("<Escape>", self._on_escape_key)
+        self.root.bind("<Control-c>", self._on_copy_key)
+        self.root.bind("<Control-C>", self._on_copy_key)
+        self.root.bind("<Control-s>", lambda e: self._on_save_report_clicked())
+        self.root.bind("<Control-S>", lambda e: self._on_save_report_clicked())
+        self.root.bind("<Control-r>", lambda e: self._on_read_clicked())
+        self.root.bind("<Control-R>", lambda e: self._on_read_clicked())
+        self.root.bind("<Control-Key-1>", lambda e: self.set_size_mode("COMPACT"))
+        self.root.bind("<Control-Key-2>", lambda e: self.set_size_mode("AUTO"))
+        self.root.bind("<Control-Key-3>", lambda e: self.set_size_mode("STANDARD"))
+        self.root.bind("<Control-Key-4>", lambda e: self.set_size_mode("EXPANDED"))
+
         self.apply_geometry()
         self._process_queue()
         self.root.withdraw()
@@ -397,6 +410,13 @@ class OverlayWindow:
         self.resize_grip.bind("<Enter>", lambda e: self.resize_grip.config(fg=FG_SUBTEXT))
         self.resize_grip.bind("<Leave>", lambda e: self.resize_grip.config(fg=BG_SURFACE))
 
+        # Shortcut hint label next to resize grip
+        self.shortcut_hint_lbl = tk.Label(
+            self.action_bar, text="[Esc] Close • [Ctrl+C] Copy",
+            bg=BG_CRUST, fg=FG_SUBTEXT, font=("Segoe UI", 7)
+        )
+        self.shortcut_hint_lbl.pack(side=tk.RIGHT, padx=(0, 6), pady=5)
+
     # ── Drag ──────────────────────────────────────────────────────────────────
 
     def _start_drag(self, event):
@@ -485,10 +505,12 @@ class OverlayWindow:
             )
 
     def _get_auto_mode_for_content(self) -> str:
-        # During active streaming phases always stay STANDARD (stable)
-        if self._last_status.lower() in (
+        # During all active query & streaming phases always stay STANDARD (stable and readable)
+        active_phases = (
             "listening", "analyzing_screen", "understanding_context",
-        ):
+            "identifying_problems", "generating_solution", "thinking", "speaking"
+        )
+        if self._last_status.lower() in active_phases:
             return "STANDARD"
         if not self.full_text:
             return "STANDARD"
@@ -719,9 +741,21 @@ class OverlayWindow:
     def _handle_task(self, task):
         action = task[0]
         if action == "show":
+            self.apply_geometry()
             self.root.deiconify()
             self.root.lift()
             self.root.attributes("-topmost", True)
+            self.root.update_idletasks()
+            import os
+            if os.name == 'nt':
+                try:
+                    import ctypes
+                    hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id())
+                    if not hwnd:
+                        hwnd = self.root.winfo_id()
+                    ctypes.windll.user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040)
+                except Exception:
+                    pass
         elif action == "hide":
             if hasattr(self, "byok_frame") and self._is_widget_packed(self.byok_frame):
                 import os as _os; _os._exit(0)
@@ -731,18 +765,20 @@ class OverlayWindow:
             self.text_area.config(state=tk.NORMAL)
             self.text_area.delete("1.0", tk.END)
             self.text_area.config(state=tk.DISABLED)
+            if hasattr(self, "_compact_lbl"):
+                self._compact_lbl.config(text="")
         elif action == "append":
             new_chunk = task[1]
             self.full_text += new_chunk
-            # Fast incremental rendering during streaming to keep UI extremely responsive
-            if "\n" in new_chunk or "ANSWER:" in new_chunk or "ACTION:" in new_chunk or "```" in new_chunk:
-                self._render_text()
-            else:
-                self._append_chunk_fast(new_chunk)
+            self._append_chunk_fast(new_chunk)
         elif action == "status":
             self._update_status_ui(task[1])
         elif action == "show_key_input":
             self._show_byok(task[1])
+        elif action == "show_command_bar":
+            self._show_command_bar(task[1])
+        elif action == "hide_command_bar":
+            self._hide_command_bar()
 
     def _append_chunk_fast(self, chunk: str):
         """Append stream chunk directly to text widget without full re-parse overhead."""
@@ -860,10 +896,64 @@ class OverlayWindow:
     def append(self, text: str):        self.queue.put(("append", text))
     def update_status(self, status: str): self.queue.put(("status", status))
     def show_key_input(self, cb):       self.queue.put(("show_key_input", cb))
+    def show_command_bar(self, cb):     self.queue.put(("show_command_bar", cb))
+    def hide_command_bar(self):         self.queue.put(("hide_command_bar",))
 
-    def set_callbacks(self, on_read=None, on_save_report=None):
-        self._on_read_callback      = on_read
+    def set_callbacks(self, on_read=None, on_save_report=None, on_cancel=None):
+        self._on_read_callback        = on_read
         self._on_save_report_callback = on_save_report
+        self._on_cancel_callback      = on_cancel
+
+    # ── Command Bar & In-Overlay Handlers ─────────────────────────────────────
+
+    def _show_command_bar(self, on_submit):
+        if not hasattr(self, "command_bar") or self.command_bar is None:
+            from src.core.hal.command_bar import CommandBarWindow
+            self.command_bar = CommandBarWindow(
+                self.root,
+                on_submit=on_submit,
+                on_cancel=None
+            )
+        else:
+            self.command_bar.on_submit = on_submit
+        self.command_bar.show()
+
+    def _hide_command_bar(self):
+        if hasattr(self, "command_bar") and self.command_bar:
+            self.command_bar.hide(canceled=False)
+
+    def _on_escape_key(self, event=None):
+        """Escape closes overlay and silently halts any active speech/actions."""
+        self.hide()
+        if hasattr(self, "command_bar") and self.command_bar:
+            self.command_bar.hide(canceled=False)
+        if hasattr(self, "_on_cancel_callback") and self._on_cancel_callback:
+            self._on_cancel_callback()
+
+    def _on_copy_key(self, event=None):
+        """Copies either the user selection, the ACTION block, or full text to clipboard."""
+        try:
+            if self.text_area and self.text_area.tag_ranges(tk.SEL):
+                return
+        except Exception:
+            pass
+
+        if not self.full_text.strip():
+            return
+
+        import re
+        text_to_copy = self.full_text
+        action_match = re.search(r"ACTION:\s*(?:```[\w]*\n)?([\s\S]*?)(?:```|$)", self.full_text)
+        if action_match and action_match.group(1).strip():
+            text_to_copy = action_match.group(1).strip()
+
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text_to_copy)
+            print(">> Text copied to clipboard via Ctrl+C shortcut.")
+        except Exception as e:
+            print(f">> Clipboard copy error: {e}")
+
 
     # ── Text extraction ───────────────────────────────────────────────────────
 

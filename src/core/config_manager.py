@@ -106,3 +106,34 @@ def save_api_key(api_key: str) -> bool:
     except Exception as e:
         print(f"Error saving API key to local config: {e}")
         return False
+
+def load_hotkeys() -> dict:
+    """Loads custom hotkey mappings from the configuration file, returning an empty dict if none exist."""
+    config_path = _ensure_config_file()
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data.get("hotkeys", {})
+    except Exception as e:
+        print(f"Error loading hotkeys from config: {e}")
+        return {}
+
+def save_hotkeys(hotkeys: dict) -> bool:
+    """Saves custom hotkey mappings to config.json."""
+    try:
+        config_path = _ensure_config_file()
+        data = {}
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            pass
+
+        data["hotkeys"] = hotkeys
+        with open(config_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=4)
+        return True
+    except Exception as e:
+        print(f"Error saving hotkeys to config: {e}")
+        return False
+

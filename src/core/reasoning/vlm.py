@@ -1,10 +1,9 @@
 import os
 import time
+import threading
 from google import genai
 from google.genai import types
 from typing import Optional
-from PIL import Image
-import io
 
 from src.config import MODEL_NAME
 
@@ -25,22 +24,43 @@ SYSTEM_INSTRUCTION = (
     "Ensure technical information is accurate and structured in clean Markdown. Never invent information that cannot be established from the screen context. If context is insufficient, explicitly state what is missing."
 )
 
-# Ordered fallback chain: primary model first, then active backups
-MODEL_FALLBACK_CHAIN = [
-    MODEL_NAME,              # Primary: gemini-3.6-flash (from config) — fast (~1-2s)
-    "gemini-3.5-flash",       # Secondary fallback — robust backup
-    "gemini-3.1-flash-lite",  # Tertiary fallback — light/fast backup
+# Ordered fallback chain: primary fast model first, then verified active backups
+MODEL_FALLBACK_CHAIN = list(dict.fromkeys([
+    MODEL_NAME,                # Primary: gemini-2.5-flash (from config, fast with thinking_budget=0)
+    "gemini-3.5-flash-lite",   # Secondary fallback — fast & reliable
+    "gemini-flash-lite-latest",# Tertiary fallback — always-available alias
+]))
+
+# Errors that should trigger a fast fallback to the next model
+FALLBACK_TRIGGERS = [
+    "503", "UNAVAILABLE", "overloaded",
+    "500", "INTERNAL",
+    "ResourceExhausted", "429", "quota",
+    "404", "NOT_FOUND", "NotFound",
+    "timeout", "timed out", "ReadTimeout", "ConnectTimeout",
+    "DEADLINE_EXCEEDED", "ConnectionError", "RemoteProtocolError",
 ]
 
-# Errors that should trigger a fallback to the next model
-FALLBACK_TRIGGERS = ["503", "UNAVAILABLE", "overloaded", "ResourceExhausted", "429", "quota", "404", "NOT_FOUND", "NotFound"]
+# Per-request timeout (ms) so a hung model fails over quickly instead of stalling 60s+
+_REQUEST_TIMEOUT_MS = 15000
+
+def _detect_image_mime(image_bytes: bytes) -> str:
+    """Detect image MIME type from header magic bytes without decoding via PIL."""
+    if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP":
+        return "image/webp"
+    if image_bytes.startswith(b"GIF8"):
+        return "image/gif"
+    return "image/jpeg"
 
 class ReasoningEngine:
-    """Gemini-powered Multimodal Reasoning Engine with automatic model fallback."""
+    """Gemini-powered Multimodal Reasoning Engine with automatic fast model fallback."""
     def __init__(self, api_key: str = None):
         self._initial_api_key = api_key
         self.client = None
-        self._failed_models_cooldown = {} # model_name -> cooldown_expiration_timestamp
+        self._failed_models_cooldown = {}  # model_name -> cooldown_expiration_timestamp
+        self._cancel_event: Optional[threading.Event] = None
         try:
             self._get_client()
         except Exception as e:
@@ -58,19 +78,28 @@ class ReasoningEngine:
             
         if not hasattr(self, '_current_key') or self._current_key != key or not self.client:
             self._current_key = key
-            print(">> Reasoning Engine: (Re)initializing client (fail-fast: 1 attempt)...")
+            print(">> Reasoning Engine: (Re)initializing client (fail-fast: 1 attempt, 15s timeout)...")
             self.client = genai.Client(
                 api_key=key,
                 http_options=types.HttpOptions(
+                    timeout=_REQUEST_TIMEOUT_MS,
                     retry_options=types.HttpRetryOptions(attempts=1)
                 )
             )
             
         return self.client
 
-    def _should_fallback(self, error_str: str) -> bool:
+    def _build_config(self, model: str) -> types.GenerateContentConfig:
+        """Builds generation config; disables thinking overhead on gemini-2.5 models for speed."""
+        kwargs = {"system_instruction": SYSTEM_INSTRUCTION}
+        if model.startswith("gemini-2.5"):
+            kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        return types.GenerateContentConfig(**kwargs)
+
+    def _should_fallback(self, error_str: str, exc_type: str = "") -> bool:
         """Returns True if this error warrants trying a fallback model."""
-        return any(trigger in error_str for trigger in FALLBACK_TRIGGERS)
+        haystack = f"{exc_type} {error_str}"
+        return any(trigger in haystack for trigger in FALLBACK_TRIGGERS)
 
     def _get_active_models(self) -> list:
         """Finds active models that are not currently cooling down."""
@@ -79,18 +108,18 @@ class ReasoningEngine:
         if not active:
             print(">> All fallback models are on cooldown! Resetting cooldowns.")
             self._failed_models_cooldown.clear()
-            active = MODEL_FALLBACK_CHAIN
+            active = list(MODEL_FALLBACK_CHAIN)
         return active
 
     def analyze(self, image_bytes: Optional[bytes], prompt: str) -> str:
         """Standard analysis, returns full text. Tries each model in fallback chain."""
         contents = self._prepare_inputs(image_bytes, prompt)
         client = self._get_client()
-        config = types.GenerateContentConfig(system_instruction=SYSTEM_INSTRUCTION)
 
         active_models = self._get_active_models()
         for model in active_models:
             try:
+                config = self._build_config(model)
                 print(f">> Using model: {model}")
                 response = client.models.generate_content(
                     model=model,
@@ -101,52 +130,68 @@ class ReasoningEngine:
             except Exception as e:
                 error_str = str(e)
                 exc_type = type(e).__name__
-                if self._should_fallback(error_str):
-                    print(f">> Reasoning Engine: Model '{model}' unavailable/deprecated ({exc_type}: {error_str[:120]}). Trying next fallback...")
+                if self._should_fallback(error_str, exc_type):
+                    print(f">> Reasoning Engine: Model '{model}' unavailable/slow ({exc_type}: {error_str[:120]}). Trying next fallback...")
                     self._failed_models_cooldown[model] = time.time() + 300
                     continue
                 else:
                     print(f">> Reasoning Engine: Non-fallback error on model '{model}' ({exc_type}: {error_str[:120]}).")
                     return "I encountered an error while thinking. Please try again."
 
-        # All models exhausted
         print(">> All fallback models failed.")
         return "All AI models are temporarily unavailable. Please try again in a moment."
 
-    def analyze_stream(self, image_bytes: Optional[bytes], prompt: str):
+    def analyze_stream(
+        self,
+        image_bytes: Optional[bytes],
+        prompt: str,
+        cancel_event: Optional[threading.Event] = None
+    ):
         """Streaming analysis, yields text chunks. Tries each model in fallback chain."""
+        active_cancel = cancel_event or self._cancel_event
         contents = self._prepare_inputs(image_bytes, prompt)
         client = self._get_client()
-        config = types.GenerateContentConfig(system_instruction=SYSTEM_INSTRUCTION)
 
         active_models = self._get_active_models()
         for model in active_models:
+            if active_cancel and active_cancel.is_set():
+                return
+            yielded_any = False
             try:
+                config = self._build_config(model)
                 print(f">> Using model: {model}")
                 response = client.models.generate_content_stream(
                     model=model,
                     contents=contents,
                     config=config
                 )
-                # Consume the stream — this is where a 503/404 will actually be raised
                 for chunk in response:
+                    if active_cancel and active_cancel.is_set():
+                        return
                     if chunk.text:
+                        yielded_any = True
                         yield chunk.text
                 return  # Stream completed successfully — stop fallback chain
 
             except Exception as e:
+                if active_cancel and active_cancel.is_set():
+                    return
                 error_str = str(e)
                 exc_type = type(e).__name__
-                if self._should_fallback(error_str):
-                    print(f">> Reasoning Engine: Model '{model}' unavailable/deprecated ({exc_type}: {error_str[:120]}). Trying next fallback...")
+                is_fallback = self._should_fallback(error_str, exc_type)
+                if is_fallback:
                     self._failed_models_cooldown[model] = time.time() + 300
+                if not yielded_any and is_fallback:
+                    print(f">> Reasoning Engine: Model '{model}' unavailable/slow ({exc_type}: {error_str[:120]}). Trying next fallback...")
                     continue
                 else:
-                    print(f">> Reasoning Engine: Non-fallback error on model '{model}' ({exc_type}: {error_str[:120]}).")
-                    yield "I encountered an error while thinking. Please try again."
+                    print(f">> Reasoning Engine: Error on model '{model}' ({exc_type}: {error_str[:120]}).")
+                    if is_fallback:
+                        yield "\n\n(Stream interrupted due to high demand; switched this model to cooldown — please retry.)"
+                    else:
+                        yield "I encountered an error while thinking. Please try again."
                     return
 
-        # All models exhausted
         print(">> All fallback models failed.")
         yield "All AI models are temporarily unavailable. Please try again in a moment."
 
@@ -172,6 +217,8 @@ class ReasoningEngine:
         )
         inputs = [enhanced_prompt]
         if image_bytes:
-            image = Image.open(io.BytesIO(image_bytes))
-            inputs.append(image)
+            # Send raw compressed JPEG/PNG bytes directly via Part.from_bytes
+            # (avoids PIL decode + 6x larger PNG re-encode inside the SDK!)
+            mime_type = _detect_image_mime(image_bytes)
+            inputs.append(types.Part.from_bytes(data=image_bytes, mime_type=mime_type))
         return inputs

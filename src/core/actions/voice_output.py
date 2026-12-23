@@ -80,10 +80,10 @@ class VoiceOutput:
             return
 
         # Try fast in-process COM SAPI5 first
-        if not hasattr(self, '_sapi_synth'):
+        if not hasattr(self, '_sapi_synth') or self._sapi_synth is None:
             try:
-                import ctypes
-                ctypes.windll.ole32.CoInitialize(None)
+                import pythoncom
+                pythoncom.CoInitialize()
                 import win32com.client
                 self._sapi_synth = win32com.client.Dispatch("SAPI.SpVoice")
             except Exception as e:
@@ -96,6 +96,7 @@ class VoiceOutput:
                 return
             except Exception as e:
                 print(f"SAPI5 speak fallback: {e}")
+                self._sapi_synth = None
 
         # Fallback to PowerShell process launch
         ps_cmd = (
@@ -168,7 +169,7 @@ class VoiceOutput:
 
         self._speaking = False
 
-    def stream_to_overlay(self, generator, overlay=None):
+    def stream_to_overlay(self, generator, overlay=None, cancel_event=None):
         """
         Consume a streaming AI response and display it in the overlay panel.
         DOES NOT speak automatically — the user must click 'Read Summary' to hear it.
@@ -183,7 +184,8 @@ class VoiceOutput:
         has_updated_to_solution = False
 
         for chunk in generator:
-            if not self.running:
+            if not self.running or (cancel_event and cancel_event.is_set()):
+                print("\n>> Stream cancelled.")
                 break
             print(chunk, end="", flush=True)
             if overlay:
