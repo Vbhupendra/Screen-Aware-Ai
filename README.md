@@ -2,17 +2,15 @@
   <img src="assets/screen-aware-ai-pic.jpeg" alt="Screen Aware AI Banner" width="100%" />
   <h1>Screen Aware AI (SAAi)</h1>
   <p><strong>Privacy-first desktop AI screen overlay with instant BYOK Gemini responses and zero background bloat.</strong></p>
-
-  ![Release v2.0](https://shields.io)
-  ![BYOK Gemini](https://shields.io)
-  ![Privacy First](https://shields.io)
-
-  <p>
-    <a href="#-60-second-quickstart">Quickstart</a> •
-    <a href="#-how-it-works">How It Works</a> •
-    <a href="#-why-saai">Benchmarks</a>
-  </p>
 </div>
+
+<p align="center">
+  <img src="https://shields.io" alt="Version v2.0" />
+  <img src="https://shields.io" alt="BYOK Gemini" />
+  <img src="https://shields.io" alt="Privacy First" />
+</p>
+
+![Screen Aware AI Live Demo](assets/screen-aware-ai.gif)
 
 ---
 
