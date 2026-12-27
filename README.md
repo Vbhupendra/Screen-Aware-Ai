@@ -1,81 +1,81 @@
-<!-- 1. CENTERED HERO HEADER -->
 <div align="center">
+  <img src="assets/screen-aware-ai-pic.jpeg" alt="Screen Aware AI Banner" width="100%" />
   <h1>Screen Aware AI (SAAi)</h1>
-  <p><b>Instant, zero-middleman desktop AI overlay powered by BYOK LLMs.</b></p>
+  <p><strong>Privacy-first desktop AI screen overlay with instant BYOK Gemini responses and zero background bloat.</strong></p>
 
-  ![Python](https://shields.io)
-  ![Gemini API](https://shields.io)
+  ![Release v2.0](https://shields.io)
+  ![BYOK Gemini](https://shields.io)
   ![Privacy First](https://shields.io)
 
   <p>
     <a href="#-60-second-quickstart">Quickstart</a> •
-    <a href="#-how-it-works">Architecture</a> •
-    <a href="#-saai-vs-alternatives">Comparison</a> •
-    <a href="https://github.com">Releases</a>
+    <a href="#-how-it-works">How It Works</a> •
+    <a href="#-why-saai">Benchmarks</a>
   </p>
 </div>
 
 ---
 
-<!-- 2. ABOVE-THE-FOLD DEMO & PREVIEW -->
-https://github.com
-
 <div align="center">
-  <img src="./assets/screen%20aware%20ai%20pic.jpeg" alt="Screen Aware AI Interface Preview" width="800" />
+
+| ⚡ `0.90s` TTFT | 📦 `-83%` Payload Size | 💤 `0%` Idle CPU | 🛡️ Zero Keylogging |
+| :---: | :---: | :---: | :---: |
+| *Streamed HUD answers* | *Optimized capture pipeline* | *Event-driven execution* | *Native `RegisterHotKey` API* |
+
 </div>
 
 ---
 
-<!-- 3. PROOF STRIP (4 NUMBERS) -->
+## 🚀 60-Second Quickstart
 
-| ⚡ Time to First Token | 📦 Payload Reduction | 💤 Idle CPU Usage | 🔒 Privacy Architecture |
-| :---: | :---: | :---: | :---: |
-| *0.90s TTFT* | *-83% smaller* | *0% idle CPU* | *Zero keylogging (RegisterHotKey)* |
+Run Screen Aware AI locally in 3 commands using your own free Google Gemini API key:
 
----
+```bash
+# 1. Clone the repository
+git clone https://github.com && cd Screen-Aware-Ai
 
-<!-- 4. 60-SECOND QUICKSTART -->
-## ⚡ 60-Second Quickstart
+# 2. Install dependencies & configure your free BYOK Gemini API key
+pip install -r requirements.txt
 
-Get a free BYOK API key from [Google AI Studio](https://google.com "Google AI Studio"), then run these 3 commands:
+# 3. Launch the HUD overlay
+python main.py
+```
 
-bash
-git clone https://github.com
-cd Screen-Aware-AI
-pip install -r requirements.txt && python main.py
-
-
----
-
-<!-- 5. HOW IT WORKS -->
-## 🧠 How It Works
-
-text
-[ RegisterHotKey ] ──▶️ [ Screen Capture ] ──▶️ [ Local Router ] ──▶️ [ BYOK LLM API ] ──▶️ [ HUD Overlay ]
-
-
-* *True BYOK Privacy:* Requests route directly from your machine to your own API key—zero middleman servers or telemetry.
-* *Event-Driven Footprint:* Uses native OS RegisterHotKey hooks so background CPU stays at 0% until triggered.
-* *Sub-Second Streaming:* Optimized image compression cuts payload size by 83% for a 0.90s Time to First Token.
+> [!TIP]
+> Grab a free API key from [Google AI Studio](https://google.com) — no credit card or middleman subscription required.
 
 ---
 
-<!-- 6. COMPARISON TABLE -->
-## 📊 SAAi vs. Alternatives
+## ⚙️ How It Works
 
-| Feature | Screen Aware AI (SAAi) | Manual Copy-Paste | Heavy AI Overlays |
+```text
+[Global Hotkey] ──▶ [Smart Screen Capture] ──▶ [Local Router] ──▶ [Your BYOK Gemini API] ──▶ [Streamed HUD Overlay]
+```
+
+* **Zero Background Spying:** Uses the OS-native `RegisterHotKey` API—nothing is recorded or transmitted until you explicitly trigger your hotkey.
+* **Direct BYOK Routing:** Requests go straight from your machine to Google's API using your own key, keeping your screen context private.
+* **Lightweight State Machine:** Visual HUD states (`idle`, `thinking`, `speaking`) keep you informed without stealing window focus.
+
+---
+
+## 📊 Why SAAi?
+
+| Feature | **Screen Aware AI (SAAi)** | Manual Copy-Paste | Heavy AI Overlays |
 | :--- | :---: | :---: | :---: |
-| *Trigger Speed* | Instant global hotkey (0.90s TTFT) | Slow window switching | Heavy background polling |
-| *Idle Resource Cost* | 0% CPU (RegisterHotKey) | None | High RAM & constant CPU |
-| *Data Privacy* | Direct BYOK (no middleman) | Browser/app dependent | Routed through vendor cloud |
-| *LLM Flexibility* | Gemini BYOK (multi-provider on roadmap) | Manual tab switching | Locked to vendor subscription |
+| **Time-to-First-Token** | **`0.90s` (Streamed)** | ~10–15s (Context switching) | ~2.5s+ |
+| **Idle CPU Footprint** | **`0%` (Event-driven)** | `0%` | 5–15% background polling |
+| **Keystroke Logging** | **None (`RegisterHotKey`)** | None | Often hooks global input |
+| **Pricing Model** | **100% Free (BYOK)** | Free / Paid | $20+/month subscription markup |
+| **Multi-Provider BYOK** | 🚧 *On v2.1 Roadmap* | N/A | Locked to vendor |
 
 ---
 
-<!-- 7. ROADMAP, PRICING & TEAM -->
 ## 🗺️ Roadmap, Pricing & Team
 
-* *Pricing:* *Community Edition is 100% free* with your own API key (BYOK). Pro & Team workspace sync are planned for future releases.
-* *Upcoming Roadmap:* Multi-provider BYOK support (OpenAI, Anthropic, local Ollama) and customizable HUD themes.
-* *Credits:* Built by *Team Resilience* ([@Vbhupendra](https://github.com "Vbhupendra on GitHub")).
-*
+* **Community Edition (Current):** 100% free and open-source with full BYOK Gemini support.
+* **Upcoming (v2.1+):** Multi-provider BYOK (OpenAI, Anthropic, local Ollama) and Pro/Team shared prompt presets.
+* **Built by Team Resilience:** Engineered by [@Vbhupendra](https://github.com) and contributors.
+
+<div align="center">
+  <sub>If Screen Aware AI saves you time, consider giving the repo a ⭐!</sub>
+</div>
