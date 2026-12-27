@@ -5,12 +5,12 @@
 </div>
 
 <p align="center">
-  <img src="https://shields.io" alt="Version v2.0" />
-  <img src="https://shields.io" alt="BYOK Gemini" />
-  <img src="https://shields.io" alt="Privacy First" />
+  <img src="https://img.shields.io/badge/Version%20-v2.0-blue?style=for-the-badge&logo=git&logoColor=white" alt="Version" />
+  <img src="https://img.shields.io/badge/BYOK-Gemini_API-purple?style=for-the-badge&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
+  <img src="https://img.shields.io/badge/Privacy-Zero_Keylogging-brightgreen?style=for-the-badge&logo=shield&logoColor=white" alt="Privacy" />
 </p>
 
-![Screen Aware AI Live Demo](assets/screen-aware-ai.gif)
+![Screen Aware AI Demo](assets/screen-awareai.gif)
 
 ---
 
