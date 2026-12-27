@@ -22,14 +22,14 @@ class TrayManager:
         # Initial image
         image = self._generate_icon('green')
         menu = pystray.Menu(
-            pystray.MenuItem("BlackBox Pro: Active", lambda: None, enabled=False),
+            pystray.MenuItem("Screen Aware Ai: Active", lambda: None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Show", self._on_show),
             pystray.MenuItem("Hide", self._on_hide),
             pystray.MenuItem("Restart", self._on_restart),
             pystray.MenuItem("Quit", self._on_exit)
         )
-        self.icon = pystray.Icon("BlackBoxAI", image, "BlackBox Pro", menu)
+        self.icon = pystray.Icon("ScreenAwareAi", image, "Screen Aware Ai", menu)
 
     def _generate_icon(self, color, size=(64, 64)):
         """Generate a sleek, vibrant circular icon."""
@@ -61,12 +61,12 @@ class TrayManager:
         return image
 
     def _on_show(self, icon, item):
-        self.notify("BlackBox Pro", "Assistant is visible and active.")
+        self.notify("Screen Aware Ai", "Assistant is visible and active.")
         if self.on_show_callback:
             self.on_show_callback()
 
     def _on_hide(self, icon, item):
-        self.notify("BlackBox Pro", "Assistant running in background.")
+        self.notify("Screen Aware Ai", "Assistant running in background.")
         if self.on_hide_callback:
             self.on_hide_callback()
 
@@ -127,7 +127,7 @@ class TrayManager:
             notification.notify(
                 title=title,
                 message=message,
-                app_name="Black Box AI",
+                app_name="Screen Aware Ai",
                 timeout=5
             )
         except Exception as e:

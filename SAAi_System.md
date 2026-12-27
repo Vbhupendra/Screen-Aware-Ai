@@ -2,14 +2,14 @@
 
 **Document Version:** 2.0  
 **Classification:** Technical Architecture & System Assessment  
-**System Designation:** SAAi (Screen-Aware Artificial Intelligence / Screen Task Assistant)  
+**System Designation:** SAAi (Screen Aware Ai)  
 **Target Environment:** Windows 10 / 11 (primary), Cross-Platform Desktop & Peripheral Deployment  
 
 ---
 
 ## Executive Summary
 
-The **Screen-Aware Artificial Intelligence (SAAi) System** (integrated under the **BlackBox Pro** / **ScreenTaskAssistant** framework) is an ambient, multimodal desktop assistant that connects developer intent, live display context, and generative AI reasoning. By combining on-demand screen capture, dual-modality triggering (voice wake-word **and** native global keyboard shortcuts), localized regex-based intent routing, and cloud-hosted multimodal Vision-Language Models (VLMs), SAAi lets users query their workspace effortlessly with minimal context switching.
+The **Screen Aware Ai (SAAi) System** is an ambient, multimodal desktop assistant that connects developer intent, live display context, and generative AI reasoning. By combining on-demand screen capture, dual-modality triggering (voice wake-word **and** native global keyboard shortcuts), localized regex-based intent routing, and cloud-hosted multimodal Vision-Language Models (VLMs), SAAi lets users query their workspace effortlessly with minimal context switching.
 
 **Version 2.0** reflects major engineering upgrades implemented in the live codebase:
 - **Dual-Modality Activation:** Added kernel-level Win32 global hotkeys (`RegisterHotKey`), a Spotlight-style Quick Command Bar (`Ctrl+Alt+B`), and CapsLock-safe in-overlay keyboard shortcuts alongside voice activation.
@@ -39,7 +39,7 @@ SAAi runs as a low-overhead background utility residing in the OS system tray. U
 │                                                                 │                      │
 │  ┌──────────────────────┐  1-Touch Hotkey       ┌───────────────▼────────────────┐     │
 │  │   KeyboardWorker     │ ────────────────────> │      Unified Dispatcher        │     │
-│  │ (Win32 RegisterHotKey│                       │   (BlackBoxAgent / src/main.py)│     │
+│  │ (Win32 RegisterHotKey│                       │(ScreenAwareAiAgent/src/main.py)│     │
 │  │  0% Idle CPU / No    │  Master (Ctrl+Alt+B)  │  • Single Capture BEFORE Show  │     │
 │  │  Keylogger Hook)     │ ───> QuickCommandBar  │  • _proc_lock + _cancel_event  │     │
 │  └──────────────────────┘                       └───────────────┬────────────────┘     │
@@ -281,7 +281,7 @@ SAAi is designed around **data minimization**, **encrypted transport**, **user-i
 3. **Hold-to-Talk Hybrid (`Alt+Space`):** Optional push-to-talk mode that bypasses wake-word detection and ends capture immediately on key release.
 4. **DirectX Desktop Duplication (DXGI):** Replace `mss` on Windows to drop frame grab time from ~30 ms to `< 10 ms`.
 5. **Local Edge VLM & Gemini Live WebSockets:** Add optional on-device SLM routing (Moondream 2 / SmolVLM / Qwen2-VL-2B) for private offline `UNDERSTAND`/`EXPLAIN` queries and persistent WebSocket streaming for sub-2-second cloud pair-programming.
-6. **PyInstaller Packaging Sync:** Include `keyboard_worker`, `command_bar`, and `intent_classifier` cleanly in `ScreenTaskAssistant.spec` (and wire `hidden_imports` into `Analysis`) so standalone `.exe` builds match source execution.
+6. **PyInstaller Packaging Sync:** Include `keyboard_worker`, `command_bar`, and `intent_classifier` cleanly in `ScreenAwareAi.spec` (and wire `hidden_imports` into `Analysis`) so standalone `.exe` builds match source execution.
 
 ---
 

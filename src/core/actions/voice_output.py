@@ -6,7 +6,7 @@ import time
 
 class VoiceOutput:
     """
-    Lightweight, reliable TTS engine for BlackBox Pro.
+    Lightweight, reliable TTS engine for Screen Aware Ai.
 
     Architecture:
     - On Windows: spawns a PowerShell subprocess per speech job.

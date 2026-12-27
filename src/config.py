@@ -7,7 +7,7 @@ load_dotenv()
 # ---------------------------------------------------------------------------
 # Application Constants
 # ---------------------------------------------------------------------------
-APP_NAME = "BlackBox Pro"
+APP_NAME = "Screen Aware Ai"
 VERSION = "1.0.0 (Pro Background Assistant)"
 
 # Audio Configuration

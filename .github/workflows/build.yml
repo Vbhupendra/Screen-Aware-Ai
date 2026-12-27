@@ -1,4 +1,4 @@
-name: Build ScreenTaskAssistant
+name: Build ScreenAwareAi
 
 on:
   push:
@@ -29,16 +29,16 @@ jobs:
 
     - name: Build executable with PyInstaller
       run: |
-        pyinstaller ScreenTaskAssistant.spec
+        pyinstaller ScreenAwareAi.spec
 
     - name: Compress executable into standard ZIP
       shell: pwsh
       run: |
-        Compress-Archive -Path dist/ScreenTaskAssistant.exe, USER_GUIDE.md -DestinationPath dist/ScreenTaskAssistant_Windows.zip
+        Compress-Archive -Path dist/ScreenAwareAi.exe, USER_GUIDE.md -DestinationPath dist/ScreenAwareAi_Windows.zip
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: ScreenTaskAssistant-Windows-x64
-        path: dist/ScreenTaskAssistant_Windows.zip
+        name: ScreenAwareAi-Windows-x64
+        path: dist/ScreenAwareAi_Windows.zip
         if-no-files-found: error

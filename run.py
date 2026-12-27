@@ -61,9 +61,9 @@ else:
     if root_dir not in sys.path:
         sys.path.insert(0, root_dir)
 
-from src.main import BlackBoxAgent
+from src.main import ScreenAwareAiAgent
 
 if __name__ == "__main__":
-    agent = BlackBoxAgent()
+    agent = ScreenAwareAiAgent()
     agent.start()
 

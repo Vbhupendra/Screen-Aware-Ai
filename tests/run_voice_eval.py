@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch, call
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.core.reasoning.intent_classifier import Intent, IntentClassifier
-from src.main import BlackBoxAgent
+from src.main import ScreenAwareAiAgent
 
 # Defined 78 test cases covering all categories
 TEST_CASES = [
@@ -378,7 +378,7 @@ TEST_CASES = [
         "input": "read the fast paragraph and summarize",
         "expected_intent": Intent.SUMMARIZE,
         "category": "Common STT mistakes",
-        "mock_vlm_output": "ANSWER: The section describes running ScreenTaskAssistant using the precompiled binary.\n"
+        "mock_vlm_output": "ANSWER: The section describes running Screen Aware Ai using the precompiled binary.\n"
     },
 
     # --- 6. CANCEL (8 cases) ---
@@ -631,7 +631,7 @@ class VoiceEvaluationRunner:
         mock_voice_inst.stream_to_overlay = VoiceOutput.stream_to_overlay.__get__(mock_voice_inst, VoiceOutput)
 
         # Instantiate agent
-        agent = BlackBoxAgent()
+        agent = ScreenAwareAiAgent()
 
         # Track active commands processing check (command while processing)
         # We can simulate active state by calling _process_command while _is_listening is False.

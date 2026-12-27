@@ -1,12 +1,12 @@
-# Black Box AI - User Guide
+# Screen Aware Ai - User Guide
 
 ## Running the System (Background Mode)
 
-The Black Box AI Assistant runs as a **System Tray Application**. This allows it to stay active in the background without needing an open terminal.
+The Screen Aware Ai Assistant runs as a **System Tray Application**. This allows it to stay active in the background without needing an open terminal.
 
 ### Option A: Running from Precompiled Executable (Recommended)
-1. Download the ZIP file containing `ScreenTaskAssistant.exe` from the latest GitHub build artifact.
-2. Extract the ZIP and double-click `ScreenTaskAssistant.exe` to launch it.
+1. Download the ZIP file containing `ScreenAwareAi.exe` from the latest GitHub build artifact.
+2. Extract the ZIP and double-click `ScreenAwareAi.exe` to launch it.
 3. Look for the **Green Icon** in your system tray (Windows Taskbar).
 4. The system will notify you that it is online.
 
@@ -54,7 +54,7 @@ Keyboard activation bypasses speech recognition and silence timeouts, instantly 
 | **`Ctrl + Alt + X`** | **Global Cancel** | Immediately stops TTS speech and resets the system to idle. |
 
 ### In-Overlay Keyboard Navigation
-When the BlackBox overlay panel is visible:
+When the Screen Aware Ai overlay panel is visible:
 *   **`Esc`**: Dismiss the overlay and halt speech playback.
 *   **`Ctrl + C`**: Automatically copy the solution/ACTION code block to your clipboard.
 *   **`Ctrl + R`**: Read summary aloud via TTS.

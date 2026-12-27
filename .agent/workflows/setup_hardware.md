@@ -1,5 +1,5 @@
 ---
-description: Guide to configure Raspberry Pi Zero 2W as a USB-HID Gadget for Black Box AI
+description: Guide to configure Raspberry Pi Zero 2W as a USB-HID Gadget for Screen Aware Ai
 ---
 
 # Setup Hardware: Raspberry Pi Zero 2W USB Gadget Mode
@@ -61,8 +61,8 @@ We will create a script to define the USB descriptors.
     # Define English Strings
     mkdir -p strings/0x409
     echo "fedcba9876543210" > strings/0x409/serialnumber
-    echo "BlackBox AI" > strings/0x409/manufacturer
-    echo "BlackBox Vision Unit" > strings/0x409/product
+    echo "Screen Aware Ai" > strings/0x409/manufacturer
+    echo "Screen Aware Ai Vision Unit" > strings/0x409/product
 
     # --- Config 1 ---
     mkdir -p configs/c.1/strings/0x409
@@ -96,7 +96,7 @@ Create a systemd service to initialize the gadget on boot.
 1.  Create `/etc/systemd/system/blackbox-usb.service`:
     ```ini
     [Unit]
-    Description=Black Box USB Gadget Setup
+    Description=Screen Aware Ai USB Gadget Setup
     After=network.target
 
     [Service]
@@ -117,4 +117,4 @@ Create a systemd service to initialize the gadget on boot.
 
 ## Verification
 Connect the Pi Zero 2W USB **Data Port** (marked USB, not PWR) to your PC.
-Run `lsusb` (Linux) or check Device Manager (Windows). You should see "BlackBox Vision Unit".
+Run `lsusb` (Linux) or check Device Manager (Windows). You should see "Screen Aware Ai Vision Unit".

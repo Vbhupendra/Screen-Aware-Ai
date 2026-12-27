@@ -6,9 +6,9 @@ from unittest.mock import MagicMock, patch
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def dry_run_test():
-    print("=== Black Box Dry Run Test ===")
+    print("=== Screen Aware Ai Dry Run Test ===")
     
-    # Patch components before importing or instantiating BlackBoxAgent
+    # Patch components before importing or instantiating ScreenAwareAiAgent
     with patch('src.core.actions.voice_output.VoiceOutput'), \
          patch('src.core.hal.overlay.OverlayWindow'), \
          patch('src.core.hal.vision.get_vision_provider'), \
@@ -22,9 +22,9 @@ def dry_run_test():
         mock_ear.get_command.side_effect = ["hello", "blackbox analyze screen", None]
         mock_audio_class.return_value = mock_ear
         
-        from src.main import BlackBoxAgent
+        from src.main import ScreenAwareAiAgent
         
-        agent = BlackBoxAgent()
+        agent = ScreenAwareAiAgent()
         
         # Override brain mock to check calls
         agent.brain = MagicMock()

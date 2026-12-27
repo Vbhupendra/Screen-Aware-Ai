@@ -24,9 +24,9 @@ class TestProgressFlow(unittest.TestCase):
         self.mock_brain_inst = mock_brain.return_value
         self.mock_tray_inst = mock_tray.return_value
         
-        # Import BlackBoxAgent inside the test environment
-        from src.main import BlackBoxAgent
-        self.agent = BlackBoxAgent()
+        # Import ScreenAwareAiAgent inside the test environment
+        from src.main import ScreenAwareAiAgent
+        self.agent = ScreenAwareAiAgent()
         
     def test_successful_execution_transitions(self):
         """Verify the progress state updates during a successful screen query pipeline."""

@@ -69,7 +69,7 @@ _GENERIC_TRIGGERS = {
 # Single shared instance — avoids recreating on every voice command
 _classifier = IntentClassifier()
 
-class BlackBoxAgent:
+class ScreenAwareAiAgent:
     def __init__(self):
         self.running = True
         self.context_frame = None  # Pre-initialize to prevent AttributeError before first wake-word
@@ -212,7 +212,7 @@ class BlackBoxAgent:
         from tkinter import filedialog, messagebox
 
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        default_name = f"BlackBox_Report_{timestamp}.md"
+        default_name = f"ScreenAwareAi_Report_{timestamp}.md"
 
         def _do_save():
             path = filedialog.asksaveasfilename(
@@ -229,7 +229,7 @@ class BlackBoxAgent:
                 return  # User cancelled
             try:
                 with open(path, "w", encoding="utf-8") as f:
-                    f.write("# BlackBox Pro — Analysis Report\n")
+                    f.write("# Screen Aware Ai — Analysis Report\n")
                     f.write(f"*Generated: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*\n\n")
                     f.write("---\n\n")
                     f.write(markdown_text)
@@ -297,7 +297,7 @@ class BlackBoxAgent:
                 return
 
         print(f">> Keyboard Trigger received: Intent={intent}")
-        # 1. Context Injection FIRST: Snap screen BEFORE showing overlay so BlackBox never captures itself!
+        # 1. Context Injection FIRST: Snap screen BEFORE showing overlay so Screen Aware Ai never captures itself!
         self.context_frame = self.vision.capture(force=True)
 
         # 2. Immediate visual feedback
@@ -539,5 +539,5 @@ class BlackBoxAgent:
         return any(keyword in text.lower() for keyword in keywords)
 
 if __name__ == "__main__":
-    agent = BlackBoxAgent()
+    agent = ScreenAwareAiAgent()
     agent.start()

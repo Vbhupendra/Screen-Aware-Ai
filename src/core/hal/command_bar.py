@@ -34,7 +34,7 @@ class CommandBarWindow:
         self.on_cancel = on_cancel
 
         self.window = tk.Toplevel(self.master)
-        self.window.title("BlackBox Pro — Quick Command")
+        self.window.title("Screen Aware Ai — Quick Command")
         self.window.overrideredirect(True)
         self.window.wm_attributes("-topmost", True)
         self.window.configure(bg=BG_BASE)

@@ -173,7 +173,7 @@ class OverlayWindow:
 
     def _initialize_gui(self):
         self.root = tk.Tk()
-        self.root.title("BlackBox Pro")
+        self.root.title("Screen Aware Ai")
         self.root.overrideredirect(True)
         self.root.wm_attributes("-topmost", True)
         self.root.configure(bg=BG_BASE)
@@ -220,7 +220,7 @@ class OverlayWindow:
 
         # App title
         self.title_label = tk.Label(
-            self.title_bar, text="BlackBox Pro",
+            self.title_bar, text="Screen Aware Ai",
             bg=BG_CRUST, fg=FG_TEXT, font=("Segoe UI", 9, "bold"),
         )
         self.title_label.pack(side=tk.LEFT, padx=(12, 0))
@@ -1021,7 +1021,7 @@ class OverlayWindow:
 
         self.byok_frame = tk.Frame(self.root, bg=BG_BASE)
 
-        tk.Label(self.byok_frame, text="BlackBox Pro  —  Setup",
+        tk.Label(self.byok_frame, text="Screen Aware Ai  —  Setup",
                  bg=BG_BASE, fg=FG_TEXT,
                  font=("Segoe UI", 11, "bold")).pack(pady=(20, 4))
 

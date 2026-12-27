@@ -45,7 +45,7 @@ def test_vision():
         print(f"FAIL: Vision - {e}")
 
 def verify_setup():
-    print("=== Black Box Verification ===")
+    print("=== Screen Aware Ai Verification ===")
     
     # 1. Test Dependencies
     try:
